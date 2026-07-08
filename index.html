@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>同频共振追踪表</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg-primary: #0F0F12;
+      --bg-secondary: #16161B;
+      --bg-tertiary: #1C1C24;
+      --bg-hover: #22222C;
+      --border: rgba(255,255,255,0.06);
+      --border-hover: rgba(255,255,255,0.12);
+      --text-primary: #E8E8EC;
+      --text-secondary: #8E8E96;
+      --text-tertiary: #5A5A62;
+      --accent: #6E5AE8;
+      --accent-glow: rgba(110,90,232,0.15);
+      --accent-soft: rgba(110,90,232,0.08);
+      --success: #5AE8A0;
+      --warn: #E8A55A;
+      --danger: #E85A5A;
+      --radius: 8px;
+      --radius-sm: 4px;
+      --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+    }
+    body {
+      font-family: -apple-system, "SF Pro Text", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      padding: 32px 24px 64px;
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+
+    /* Header */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 32px; padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .logo-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 12px var(--accent-glow);
+      animation: pulse 3s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:.8} 50%{opacity:1;box-shadow:0 0 20px var(--accent-glow)} }
+    .header-title { font-size: 18px; font-weight: 500; letter-spacing: 3px; }
+    .header-sub { font-size: 11px; color: var(--text-tertiary); letter-spacing: 1px; margin-top: 2px; }
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .month-nav {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-secondary); padding: 6px 14px; border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .month-nav button {
+      background: transparent; border: none; color: var(--text-secondary);
+      cursor: pointer; font-size: 16px; padding: 2px 6px; border-radius: var(--radius-sm);
+      transition: var(--transition);
+    }
+    .month-nav button:hover { background: var(--bg-hover); color: var(--accent); }
+    .month-display { font-size: 14px; font-weight: 500; min-width: 90px; text-align: center; }
+
+    /* Stats Bar */
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 20px; transition: var(--transition);
+    }
+    .stat-card:hover { border-color: var(--border-hover); }
+    .stat-label { font-size: 11px; color: var(--text-tertiary); letter-spacing: 1px; margin-bottom: 8px; }
+    .stat-value {
+      font-size: 28px; font-weight: 300; font-family: "SF Mono","Consolas",monospace;
+      color: var(--text-primary);
+    }
+    .stat-value.success { color: var(--success); }
+    .stat-value.warn { color: var(--warn); }
+    .stat-desc { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+
+    /* Add Button */
+    .add-section { margin-bottom: 20px; }
+    .btn-add {
+      width: 100%; height: 44px; background: var(--bg-secondary);
+      border: 1px dashed var(--border-hover); border-radius: var(--radius);
+      color: var(--text-secondary); font-size: 14px; cursor: pointer;
+      transition: var(--transition); font-family: inherit; letter-spacing: 2px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-add:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+    /* Record Card */
+    .record-list { display: flex; flex-direction: column; gap: 12px; }
+    .record-card {
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; transition: var(--transition);
+    }
+    .record-card:hover { border-color: var(--border-hover); }
+    .record-card.expanded { border-color: var(--accent); box-shadow: 0 0 20px rgba(110,90,232,0.06); }
+
+    .record-header {
+      display: flex; align-items: center; padding: 14px 18px; cursor: pointer; gap: 16px;
+      transition: var(--transition);
+    }
+    .record-header:hover { background: var(--bg-hover); }
+    .record-week {
+      font-size: 13px; font-weight: 500; color: var(--accent); min-width: 56px;
+      letter-spacing: 1px;
+    }
+    .record-date {
+      font-size: 12px; color: var(--text-tertiary); font-family: "SF Mono","Consolas",monospace;
+      min-width: 80px;
+    }
+    .record-scene {
+      flex: 1; font-size: 13px; color: var(--text-secondary);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .record-scene:empty::before { content: '未填写场景'; color: var(--text-tertiary); }
+    .record-type {
+      font-size: 11px; padding: 2px 10px; border-radius: 12px;
+      border: 1px solid var(--border); color: var(--text-tertiary); min-width: 36px; text-align: center;
+    }
+    .record-type.small { color: var(--text-secondary); border-color: var(--border-hover); }
+    .record-type.big { color: var(--accent); border-color: var(--accent); }
+    .record-type.must { color: var(--warn); border-color: var(--warn); }
+    .record-expand-icon {
+      color: var(--text-tertiary); transition: var(--transition); font-size: 14px;
+      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm); flex-shrink: 0; cursor: pointer;
+    }
+    .record-expand-icon:hover { background: var(--bg-tertiary); color: var(--accent); }
+    .record-card.expanded .record-expand-icon { transform: rotate(180deg); }
+    .record-card.expanded .record-expand-icon:hover { background: var(--accent-soft); }
+
+    .record-body {
+      display: none; padding: 0 18px 18px; border-top: 1px solid var(--border);
+    }
+    .record-card.expanded .record-body { display: block; }
+
+    .field-group { margin-top: 16px; }
+    .field-label {
+      font-size: 11px; color: var(--text-tertiary); letter-spacing: 1px; margin-bottom: 6px;
+    }
+    .field-row { display: flex; gap: 12px; }
+    .field-row > * { flex: 1; }
+
+    /* Form Elements */
+    input, select, textarea {
+      width: 100%; background: var(--bg-tertiary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-primary); font-size: 13px;
+      padding: 8px 12px; outline: none; transition: var(--transition); font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    input::placeholder, textarea::placeholder { color: var(--text-tertiary); }
+    textarea { resize: vertical; min-height: 60px; }
+
+    /* Type Buttons */
+    .type-group { display: flex; gap: 8px; }
+    .type-btn {
+      flex: 1; padding: 8px 0; text-align: center; font-size: 12px;
+      background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      color: var(--text-tertiary); cursor: pointer; transition: var(--transition);
+      user-select: none;
+    }
+    .type-btn:hover { border-color: var(--border-hover); color: var(--text-secondary); }
+    .type-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    /* Tags */
+    .tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 11px; padding: 4px 12px; border-radius: 12px;
+      background: var(--bg-tertiary); border: 1px solid var(--border);
+      color: var(--text-tertiary); cursor: pointer; transition: var(--transition);
+      user-select: none;
+    }
+    .tag:hover { border-color: var(--border-hover); color: var(--text-secondary); }
+    .tag.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    /* Record Actions */
+    .record-actions {
+      display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;
+      padding-top: 12px; border-top: 1px solid var(--border);
+    }
+    .btn-save, .btn-delete {
+      background: transparent; border: 1px solid var(--border); padding: 6px 16px;
+      border-radius: var(--radius-sm); font-size: 12px; cursor: pointer;
+      transition: var(--transition); font-family: inherit; letter-spacing: 1px;
+    }
+    .btn-save { color: var(--text-secondary); }
+    .btn-save:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-delete { color: var(--text-tertiary); }
+    .btn-delete:hover { border-color: var(--danger); color: var(--danger); background: rgba(232,90,90,0.08); }
+
+    /* Data Buttons */
+    .data-actions { display: flex; gap: 8px; }
+    .btn-data {
+      background: var(--bg-tertiary); border: 1px solid var(--border);
+      color: var(--text-secondary); padding: 6px 14px; border-radius: var(--radius-sm);
+      font-size: 12px; cursor: pointer; transition: var(--transition); font-family: inherit;
+      letter-spacing: 1px;
+    }
+    .btn-data:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-data.import-btn:hover { border-color: var(--success); color: var(--success); }
+    #importFile { display: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--bg-tertiary); border: 1px solid var(--accent);
+      color: var(--text-primary); padding: 10px 24px; border-radius: var(--radius);
+      font-size: 13px; letter-spacing: 1px; z-index: 9999; opacity: 0;
+      transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Empty State */
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--text-tertiary); }
+    .empty-state-text { font-size: 14px; letter-spacing: 2px; }
+
+    /* Footer */
+    .footer {
+      text-align: center; margin-top: 48px; font-size: 11px; color: var(--text-tertiary); letter-spacing: 1px;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      body { padding: 16px 12px 48px; }
+      .stats-bar { grid-template-columns: 1fr; }
+      .field-row { flex-direction: column; }
+      .header { flex-direction: column; gap: 16px; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <div class="logo-dot"></div>
+        <div>
+          <div class="header-title">同频共振追踪表</div>
+          <div class="header-sub">SQ · 服务节律追踪系统</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="month-nav">
+          <button id="btnPrevMonth">‹</button>
+          <span class="month-display" id="monthDisplay">2026年7月</span>
+          <button id="btnNextMonth">›</button>
+        </div>
+        <div class="data-actions">
+          <button class="btn-data" id="btnExport">导出数据</button>
+          <button class="btn-data import-btn" id="btnImport">导入数据</button>
+          <input type="file" id="importFile" accept=".json" style="display:none">
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">达标率</div>
+        <div class="stat-value success" id="statRate">--</div>
+        <div class="stat-desc">本月接触达标比例</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">执行率</div>
+        <div class="stat-value" id="statExec">--</div>
+        <div class="stat-desc">本月实际执行 / 计划执行</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">意外率</div>
+        <div class="stat-value warn" id="statUnexpected">--</div>
+        <div class="stat-desc">本月发生意外的周次占比</div>
+      </div>
+    </div>
+
+    <div class="add-section">
+      <button class="btn-add" id="btnAdd">
+        <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.5"/></svg>
+        添加本周记录
+      </button>
+    </div>
+
+    <div class="record-list" id="recordList"></div>
+
+    <div class="footer">
+      <span>SQ-V1.0 · 同频共振追踪表</span>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ============================================
+    // Data Layer
+    // ============================================
+    const STORAGE_KEY = 'tongpin_tracker_data';
+    let currentMonth = new Date();
+    let records = loadData();
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch(e) { return []; }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function getMonthKey(date) {
+      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    }
+
+    function getMonthRecords() {
+      const mk = getMonthKey(currentMonth);
+      return records.filter(r => r.monthKey === mk).sort((a, b) => a.weekNum - b.weekNum);
+    }
+
+    function getNextWeekNum() {
+      const mr = getMonthRecords();
+      if (mr.length === 0) return 1;
+      return Math.max(...mr.map(r => r.weekNum || 0)) + 1;
+    }
+
+    function findRecord(id) {
+      return records.find(r => r.id === id);
+    }
+
+    // ============================================
+    // Render
+    // ============================================
+    function renderMonth() {
+      const y = currentMonth.getFullYear();
+      const m = currentMonth.getMonth() + 1;
+      document.getElementById('monthDisplay').textContent = y + '年' + m + '月';
+      renderRecords();
+      renderStats();
+    }
+
+    function typeLabel(t) {
+      var map = { small: '小', big: '大', must: '必须' };
+      return map[t] || '--';
+    }
+
+    function esc(s) {
+      if (!s) return '';
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function renderRecords() {
+      var list = document.getElementById('recordList');
+      var mr = getMonthRecords();
+
+      if (mr.length === 0) {
+        list.innerHTML = '<div class="empty-state"><div class="empty-state-text">本月暂无记录，点击上方添加</div></div>';
+        return;
+      }
+
+      var html = mr.map(function(r) {
+        var expandedClass = r.expanded ? ' expanded' : '';
+        var contactType = r.contactType || 'small';
+        var rhythm = r.rhythm || '';
+        var blocker = r.blocker || '';
+        var starter = r.starter || '';
+
+        var typeBtns = ['small','big','must'].map(function(t) {
+          var labels = {small:'小接触', big:'大接触', must:'必须接触'};
+          var active = contactType === t ? ' active' : '';
+          return '<div class="type-btn' + active + '" data-action="setType" data-id="' + r.id + '" data-value="' + t + '">' + labels[t] + '</div>';
+        }).join('');
+
+        var rhythmTags = ['正常','事前告知','事后补偿','节奏断裂'].map(function(t) {
+          var active = rhythm === t ? ' active' : '';
+          return '<span class="tag' + active + '" data-action="setRhythm" data-id="' + r.id + '" data-value="' + t + '">' + t + '</span>';
+        }).join('');
+
+        var blockerTags = ['惰性','胆怯','事务牵绊','无'].map(function(t) {
+          var active = blocker === t ? ' active' : '';
+          return '<span class="tag' + active + '" data-action="setBlocker" data-id="' + r.id + '" data-value="' + t + '">' + t + '</span>';
+        }).join('');
+
+        var starterTags = ['理由驱动','习惯绑定','最小行动','其他'].map(function(t) {
+          var active = starter === t ? ' active' : '';
+          return '<span class="tag' + active + '" data-action="setStarter" data-id="' + r.id + '" data-value="' + t + '">' + t + '</span>';
+        }).join('');
+
+        return '<div class="record-card' + expandedClass + '" data-id="' + r.id + '">' +
+          '<div class="record-header" data-action="toggle" data-id="' + r.id + '">' +
+            '<span class="record-week">第' + r.weekNum + '周</span>' +
+            '<span class="record-date">' + esc(r.date || '--/--') + '</span>' +
+            '<span class="record-scene">' + esc(r.scene) + '</span>' +
+            '<span class="record-type ' + contactType + '">' + typeLabel(contactType) + '</span>' +
+            '<span class="record-expand-icon"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+          '</div>' +
+          '<div class="record-body">' +
+            '<div class="field-group">' +
+              '<div class="field-label">日期</div>' +
+              '<input type="date" value="' + esc(r.date) + '" data-action="input" data-id="' + r.id + '" data-field="date">' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-label">场景简述</div>' +
+              '<input type="text" value="' + esc(r.scene) + '" placeholder="例：工地现场协调会" data-action="input" data-id="' + r.id + '" data-field="scene">' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-label">接触类型</div>' +
+              '<div class="type-group">' + typeBtns + '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-label">节律（打破节奏时的动作）</div>' +
+              '<div class="tag-group">' + rhythmTags + '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-row">' +
+                '<div>' +
+                  '<div class="field-label">阻碍</div>' +
+                  '<div class="tag-group">' + blockerTags + '</div>' +
+                '</div>' +
+                '<div>' +
+                  '<div class="field-label">启动方式</div>' +
+                  '<div class="tag-group">' + starterTags + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-row">' +
+                '<div>' +
+                  '<div class="field-label">正向意外</div>' +
+                  '<input type="text" value="' + esc(r.positiveSurprise) + '" placeholder="例：偶遇甲方，现场拍板" data-action="input" data-id="' + r.id + '" data-field="positiveSurprise">' +
+                '</div>' +
+                '<div>' +
+                  '<div class="field-label">负向意外</div>' +
+                  '<input type="text" value="' + esc(r.negativeSurprise) + '" placeholder="例：施工方未到场" data-action="input" data-id="' + r.id + '" data-field="negativeSurprise">' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-label">复盘总结</div>' +
+              '<textarea placeholder="本周的体会、发现、调整方向" data-action="input" data-id="' + r.id + '" data-field="summary">' + esc(r.summary) + '</textarea>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<div class="field-row">' +
+                '<div>' +
+                  '<div class="field-label">萃取规律</div>' +
+                  '<input type="text" value="' + esc(r.pattern) + '" placeholder="从本周提炼出的一条规律" data-action="input" data-id="' + r.id + '" data-field="pattern">' +
+                '</div>' +
+                '<div>' +
+                  '<div class="field-label">优化方法论</div>' +
+                  '<input type="text" value="' + esc(r.optimize) + '" placeholder="下次要调整什么" data-action="input" data-id="' + r.id + '" data-field="optimize">' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="record-actions">' +
+              '<button class="btn-save" data-action="save" data-id="' + r.id + '">保存</button>' +
+              '<button class="btn-delete" data-action="delete" data-id="' + r.id + '">删除</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      list.innerHTML = html;
+    }
+
+    function renderStats() {
+      var mr = getMonthRecords();
+      if (mr.length === 0) {
+        document.getElementById('statRate').textContent = '--';
+        document.getElementById('statExec').textContent = '--';
+        document.getElementById('statUnexpected').textContent = '--';
+        return;
+      }
+
+      var达标 = mr.filter(function(r) { return r.contactType && r.rhythm !== '节奏断裂'; }).length;
+      var rate = Math.round((达标 / mr.length) * 100);
+      document.getElementById('statRate').textContent = rate + '%';
+
+      var executed = mr.filter(function(r) { return r.date; }).length;
+      var exec = Math.round((executed / mr.length) * 100);
+      document.getElementById('statExec').textContent = exec + '%';
+
+      var unexpected = mr.filter(function(r) { return r.positiveSurprise || r.negativeSurprise; }).length;
+      var unexp = Math.round((unexpected / mr.length) * 100);
+      document.getElementById('statUnexpected').textContent = unexp + '%';
+    }
+
+    // ============================================
+    // Event Delegation (fixes tag click issue)
+    // ============================================
+    document.getElementById('recordList').addEventListener('click', function(e) {
+      // Walk up the DOM to find the element with data-action
+      var el = e.target;
+      while (el && el !== this && !el.getAttribute('data-action')) {
+        el = el.parentElement;
+      }
+      if (!el || el === this) return;
+      
+      var action = el.getAttribute('data-action');
+      if (!action) return;
+
+      var id = el.getAttribute('data-id');
+      var r = findRecord(id);
+      if (!r) return;
+
+      if (action === 'toggle') {
+        r.expanded = !r.expanded;
+        renderRecords();
+      } else if (action === 'setType') {
+        r.contactType = el.getAttribute('data-value');
+        saveData();
+        renderRecords();
+        renderStats();
+      } else if (action === 'setRhythm') {
+        r.rhythm = el.getAttribute('data-value');
+        saveData();
+        renderRecords();
+      } else if (action === 'setBlocker') {
+        r.blocker = el.getAttribute('data-value');
+        saveData();
+        renderRecords();
+      } else if (action === 'setStarter') {
+        r.starter = el.getAttribute('data-value');
+        saveData();
+        renderRecords();
+      } else if (action === 'save') {
+        saveData();
+        showToast('已保存');
+      } else if (action === 'delete') {
+        if (confirm('确定删除这条记录？')) {
+          records = records.filter(function(rec) { return rec.id !== id; });
+          saveData();
+          renderRecords();
+          renderStats();
+        }
+      }
+    });
+
+    // Input changes
+    document.getElementById('recordList').addEventListener('change', function(e) {
+      var el = e.target;
+      if (el.getAttribute('data-action') !== 'input') return;
+      var id = el.getAttribute('data-id');
+      var field = el.getAttribute('data-field');
+      var r = findRecord(id);
+      if (r) {
+        r[field] = el.value;
+        saveData();
+        renderStats();
+        // Re-render to update header summary
+        renderRecords();
+      }
+    });
+
+    // ============================================
+    // Buttons
+    // ============================================
+    document.getElementById('btnAdd').addEventListener('click', function() {
+      var mk = getMonthKey(currentMonth);
+      var id = 'r_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+      var today = new Date().toISOString().slice(0, 10);
+      records.push({
+        id: id, monthKey: mk, weekNum: getNextWeekNum(),
+        date: today, scene: '', contactType: 'small',
+        rhythm: '正常', blocker: '', starter: '',
+        positiveSurprise: '', negativeSurprise: '',
+        summary: '', pattern: '', optimize: '',
+        expanded: true
+      });
+      saveData();
+      renderRecords();
+      renderStats();
+    });
+
+    document.getElementById('btnPrevMonth').addEventListener('click', function() {
+      currentMonth.setMonth(currentMonth.getMonth() - 1);
+      renderMonth();
+    });
+
+    document.getElementById('btnNextMonth').addEventListener('click', function() {
+      currentMonth.setMonth(currentMonth.getMonth() + 1);
+      renderMonth();
+    });
+
+    // ============================================
+    // Export / Import
+    // ============================================
+    document.getElementById('btnExport').addEventListener('click', function() {
+      var data = {
+        version: 'SQ-V1.0',
+        exportDate: new Date().toISOString(),
+        records: records
+      };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = '同频共振追踪表_' + today + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('数据已导出');
+    });
+
+    document.getElementById('btnImport').addEventListener('click', function() {
+      document.getElementById('importFile').click();
+    });
+
+    document.getElementById('importFile').addEventListener('change', function(event) {
+      var file = event.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          var data = JSON.parse(e.target.result);
+          if (!data.records || !Array.isArray(data.records)) {
+            showToast('文件格式不对');
+            return;
+          }
+          if (records.length > 0) {
+            if (!confirm('当前已有 ' + records.length + ' 条记录，导入将合并数据，是否继续？')) return;
+          }
+          var existingIds = {};
+          records.forEach(function(r) { existingIds[r.id] = true; });
+          var added = 0;
+          data.records.forEach(function(r) {
+            if (!existingIds[r.id]) {
+              records.push(r);
+              added++;
+            }
+          });
+          saveData();
+          renderMonth();
+          showToast('导入完成，新增 ' + added + ' 条记录');
+        } catch (err) {
+          showToast('文件解析失败');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+
+    function showToast(msg) {
+      var toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(function() { toast.classList.remove('show'); }, 2500);
+    }
+
+    // Init
+    renderMonth();
+  </script>
+</body>
+</html>
